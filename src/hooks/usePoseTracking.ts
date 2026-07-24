@@ -8,6 +8,7 @@ import { GapInterpolator } from '@/lib/filtering/interpolation';
 import { isImplausibleJump } from '@/lib/filtering/outlierRejection';
 import { FrameBus, type TrackingFrame } from '@/lib/mediapipe/frameBus';
 import { TRACKING_THRESHOLDS } from '@/constants/thresholds';
+import { LowPerformanceDetector, RollingAverage, shouldRunInference } from '@/lib/assessment-engine/performanceMonitor';
 
 export type ModelLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -16,7 +17,12 @@ export interface UsePoseTrackingResult {
   modelStatus: ModelLoadStatus;
   modelError: string | null;
   delegate: PoseLandmarkerDelegate | null;
+  /** Pose-processing rate (inferences/sec), capped by PERFORMANCE_THRESHOLDS.targetInferenceFps - not the raw camera capture fps. */
   fps: number;
+  /** Rolling-average MediaPipe inference latency in milliseconds. */
+  avgInferenceLatencyMs: number;
+  /** True once degraded fps/latency has been sustained long enough to be worth warning about. */
+  lowPerformance: boolean;
   running: boolean;
 }
 
@@ -35,6 +41,8 @@ export function usePoseTracking(
   const [modelError, setModelError] = useState<string | null>(null);
   const [delegate, setDelegate] = useState<PoseLandmarkerDelegate | null>(null);
   const [fps, setFps] = useState(0);
+  const [avgInferenceLatencyMs, setAvgInferenceLatencyMs] = useState(0);
+  const [lowPerformance, setLowPerformance] = useState(false);
   const [running, setRunning] = useState(false);
 
   const landmarkerRef = useRef<PoseLandmarker | null>(null);
@@ -43,7 +51,10 @@ export function usePoseTracking(
   const gapInterpolatorRef = useRef(new GapInterpolator());
   const lastAcceptedRef = useRef<TrackingFrame['landmarks']>(null);
   const lastVideoTimeRef = useRef(-1);
+  const lastInferenceTimeRef = useRef(0);
   const frameTimesRef = useRef<number[]>([]);
+  const latencyAverageRef = useRef(new RollingAverage());
+  const lowPerformanceDetectorRef = useRef(new LowPerformanceDetector());
 
   useEffect(() => {
     if (!active) return;
@@ -86,14 +97,23 @@ export function usePoseTracking(
     gapInterpolatorRef.current.reset();
     lastAcceptedRef.current = null;
     frameTimesRef.current = [];
+    lastInferenceTimeRef.current = 0;
+    latencyAverageRef.current.reset();
+    lowPerformanceDetectorRef.current.reset();
 
     const loop = () => {
       rafRef.current = requestAnimationFrame(loop);
       if (video.readyState < 2) return;
       if (video.currentTime === lastVideoTimeRef.current) return;
-      lastVideoTimeRef.current = video.currentTime;
 
       const now = performance.now();
+      // Configurable inference frequency + frame skipping under load: caps how
+      // often the (relatively expensive) model actually runs, independent of
+      // the display's refresh rate or how fast new video frames arrive.
+      if (!shouldRunInference(now, lastInferenceTimeRef.current)) return;
+      lastVideoTimeRef.current = video.currentTime;
+      lastInferenceTimeRef.current = now;
+
       const raw = detectPoseForVideoFrame(landmarker, video, now);
 
       let candidate = raw.landmarks;
@@ -114,6 +134,12 @@ export function usePoseTracking(
       frameTimesRef.current = frameTimesRef.current.filter((t) => now - t <= 1000);
       const currentFps = frameTimesRef.current.length;
       setFps((prevFps) => (Math.abs(prevFps - currentFps) >= 1 ? currentFps : prevFps));
+
+      const currentAvgLatency = latencyAverageRef.current.push(raw.inferenceLatencyMs);
+      setAvgInferenceLatencyMs((prev) => (Math.abs(prev - currentAvgLatency) >= 1 ? currentAvgLatency : prev));
+
+      const degraded = lowPerformanceDetectorRef.current.observe({ fps: currentFps, avgInferenceLatencyMs: currentAvgLatency });
+      setLowPerformance((prev) => (prev === degraded ? prev : degraded));
 
       frameBus.publish({
         raw: { ...raw, landmarks },
@@ -139,7 +165,7 @@ export function usePoseTracking(
     };
   }, [active]);
 
-  return { frameBus, modelStatus, modelError, delegate, fps, running };
+  return { frameBus, modelStatus, modelError, delegate, fps, avgInferenceLatencyMs, lowPerformance, running };
 }
 
 export const MIN_ACCEPTABLE_FPS = TRACKING_THRESHOLDS.minFrameRate;

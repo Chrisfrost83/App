@@ -70,6 +70,21 @@ export const TANDEM_BALANCE_THRESHOLDS = {
   countdownSeconds: 3,
 } as const;
 
+export const PERFORMANCE_THRESHOLDS = {
+  /** Caps inference rate independent of display refresh rate, to bound CPU/GPU/battery cost. */
+  targetInferenceFps: 24,
+  /** Number of recent inference-latency samples averaged for performance monitoring. */
+  latencyRollingWindow: 30,
+  /** Rolling-average inference latency (ms) above which performance is considered degraded. */
+  highLatencyMs: 80,
+  /** Rolling-average fps below which performance is considered degraded (mirrors TRACKING_THRESHOLDS.minFrameRate). */
+  lowFps: 12,
+  /** Consecutive degraded readings required before surfacing a low-performance warning (avoids flicker on brief blips). */
+  degradedReadingsBeforeWarning: 10,
+  /** Camera constraints requested when the user opts to reduce quality for performance. */
+  reducedQualityConstraints: { width: 640, height: 480 },
+} as const;
+
 export const REQUIRED_LANDMARK_GROUPS = {
   'sit-to-stand': ['shoulders', 'hips', 'knees', 'ankles'] as const,
   'timed-up-and-go': ['shoulders', 'hips', 'knees', 'ankles', 'heels', 'feet'] as const,

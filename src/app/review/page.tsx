@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSession } from '@/hooks/useSession';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { Button } from '@/components/shared/Button';
+import { BackLink } from '@/components/shared/BackLink';
 import { ASSESSMENT_LABELS, type AssessmentType } from '@/types/assessment';
 
 const ORDER: AssessmentType[] = ['sit-to-stand', 'timed-up-and-go', 'tandem-balance'];
@@ -19,7 +20,8 @@ export default function ReviewPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-4 py-10">
+      <BackLink href="/results" label="Back to results" />
       <h1 className="text-3xl font-bold">Practitioner review</h1>
       <p className="text-slate-400">
         Inspect detected events and metric quality, add a note, and mark values as reviewer-approved. Raw video is never

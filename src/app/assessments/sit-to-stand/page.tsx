@@ -13,6 +13,8 @@ import { Button } from '@/components/shared/Button';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { SafetyBanner } from '@/components/shared/SafetyBanner';
 import { StopButton } from '@/components/shared/StopButton';
+import { BackLink } from '@/components/shared/BackLink';
+import { PerformanceWarning } from '@/components/shared/PerformanceWarning';
 import { SitToStandEngine } from '@/assessments/sit-to-stand/engine';
 import { SIT_TO_STAND_THRESHOLDS, REQUIRED_LANDMARK_GROUPS } from '@/constants/thresholds';
 import { scoreCaptureQuality } from '@/lib/assessment-engine/qualityScoring';
@@ -135,7 +137,8 @@ export default function SitToStandPage() {
   const requiredGroupsLabel = useMemo(() => REQUIRED_GROUPS.join(', '), []);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+      {stage === 'setup' && <BackLink href="/assessments" label="Back to assessments" />}
       <h1 className="text-3xl font-bold">Five-Times Sit-to-Stand</h1>
 
       {stage === 'setup' && (
@@ -149,11 +152,18 @@ export default function SitToStandPage() {
 
           <Card>
             <CardHeading>Movement support</CardHeading>
-            <label className="flex items-center gap-3 text-lg">
-              <input type="checkbox" className="h-6 w-6 accent-sky-500" checked={armsUsed} onChange={(e) => setArmsUsed(e.target.checked)} />
+            <label className="flex min-h-11 items-center gap-3 rounded-lg p-2 text-lg hover:bg-slate-800">
+              <input
+                type="checkbox"
+                className="h-6 w-6 shrink-0 accent-sky-500"
+                checked={armsUsed}
+                onChange={(e) => setArmsUsed(e.target.checked)}
+              />
               I plan to use the chair arms or another support to help me stand.
             </label>
           </Card>
+
+          {tracking.lowPerformance && <PerformanceWarning camera={camera} />}
 
           {quality.issues.length > 0 && (
             <Card className="border-amber-500 bg-amber-950/30">
@@ -214,10 +224,10 @@ export default function SitToStandPage() {
             </p>
             <div className="mt-4 flex items-center gap-3">
               <span className="text-slate-400">Correct repetition count:</span>
-              <Button size="md" variant="secondary" onClick={() => adjustRepCount(-1)}>
+              <Button size="md" variant="secondary" aria-label="Decrease repetition count by one" onClick={() => adjustRepCount(-1)}>
                 −1
               </Button>
-              <Button size="md" variant="secondary" onClick={() => adjustRepCount(1)}>
+              <Button size="md" variant="secondary" aria-label="Increase repetition count by one" onClick={() => adjustRepCount(1)}>
                 +1
               </Button>
             </div>

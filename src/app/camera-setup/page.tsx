@@ -1,12 +1,17 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useCamera } from '@/hooks/useCamera';
 import { usePoseTracking } from '@/hooks/usePoseTracking';
 import { useTrackingQuality } from '@/hooks/useTrackingQuality';
 import { CameraView } from '@/components/camera/CameraView';
 import { Button } from '@/components/shared/Button';
 import { Card, CardHeading } from '@/components/shared/Card';
+import { BackLink } from '@/components/shared/BackLink';
+import { ProgressSteps } from '@/components/shared/ProgressSteps';
+import { PerformanceWarning } from '@/components/shared/PerformanceWarning';
+import { JOURNEY_STEPS } from '@/constants/journey';
 import { useEffect } from 'react';
 
 const GENERAL_REQUIRED_GROUPS = ['shoulders', 'hips', 'knees', 'ankles', 'heels', 'feet'] as const;
@@ -23,7 +28,9 @@ export default function CameraSetupPage() {
   }, []);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={1} />
+      <BackLink href="/" label="Back to welcome" />
       <h1 className="text-3xl font-bold">Camera setup</h1>
       <p className="text-lg text-slate-300">
         Position your camera so your whole body, including your feet, is visible. The skeleton overlay confirms what the
@@ -60,8 +67,12 @@ export default function CameraSetupPage() {
               <dd>{quality.fps} fps</dd>
               <dt className="text-slate-400">Tracking stable for</dt>
               <dd>{quality.sustainedGoodSeconds.toFixed(1)}s</dd>
+              <dt className="text-slate-400">Inference latency</dt>
+              <dd>{tracking.avgInferenceLatencyMs.toFixed(0)} ms</dd>
             </dl>
           </Card>
+
+          {tracking.lowPerformance && <PerformanceWarning camera={camera} />}
 
           {quality.issues.length > 0 && (
             <Card className="border-amber-500 bg-amber-950/30">
@@ -82,6 +93,12 @@ export default function CameraSetupPage() {
               {quality.readyToStart ? 'Continue to assessments' : 'Waiting for stable tracking…'}
             </Button>
           </div>
+
+          <p className="text-slate-500">
+            <Link href="/debug" className="underline decoration-slate-600 underline-offset-4 hover:text-slate-300">
+              Open developer debug mode
+            </Link>
+          </p>
         </>
       )}
     </main>

@@ -6,6 +6,7 @@ import { usePoseTracking } from '@/hooks/usePoseTracking';
 import { CameraView } from '@/components/camera/CameraView';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { Button } from '@/components/shared/Button';
+import { BackLink } from '@/components/shared/BackLink';
 import { POSE_LANDMARK_NAMES, PoseLandmarkIndex } from '@/types/landmarks';
 import { TRACKING_THRESHOLDS, SIT_TO_STAND_THRESHOLDS, TUG_THRESHOLDS, TANDEM_BALANCE_THRESHOLDS } from '@/constants/thresholds';
 import { downloadTextFile } from '@/lib/recording/exportSession';
@@ -44,7 +45,8 @@ export default function DebugPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-4 py-10">
+      <BackLink href="/" label="Back to welcome" />
       <h1 className="text-3xl font-bold">Developer debug mode</h1>
       <p className="text-slate-400">Shows raw MediaPipe output, filtered trajectories and active thresholds for validation.</p>
 
@@ -59,8 +61,12 @@ export default function DebugPage() {
           <dd>{tracking.delegate ?? '—'}</dd>
           <dt className="text-slate-400">FPS</dt>
           <dd>{tracking.fps}</dd>
-          <dt className="text-slate-400">Inference latency</dt>
+          <dt className="text-slate-400">Inference latency (last frame)</dt>
           <dd>{frame?.raw.inferenceLatencyMs.toFixed(1) ?? '—'} ms</dd>
+          <dt className="text-slate-400">Inference latency (rolling avg)</dt>
+          <dd>{tracking.avgInferenceLatencyMs.toFixed(1)} ms</dd>
+          <dt className="text-slate-400">Low performance</dt>
+          <dd>{tracking.lowPerformance ? 'yes' : 'no'}</dd>
           <dt className="text-slate-400">Interpolated frame</dt>
           <dd>{frame?.interpolated ? 'yes' : 'no'}</dd>
           <dt className="text-slate-400">Gap too long for events</dt>

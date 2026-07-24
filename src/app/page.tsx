@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/shared/Button';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { SafetyBanner } from '@/components/shared/SafetyBanner';
+import { ProgressSteps } from '@/components/shared/ProgressSteps';
 import { useSession } from '@/hooks/useSession';
 import { INTENDED_PURPOSE_STATEMENT } from '@/constants/intended-purpose';
+import { JOURNEY_STEPS } from '@/constants/journey';
 
 const CONFIRMATIONS: { key: 'areaClear' | 'chairStable' | 'cameraSecure' | 'understandsPrototype'; label: string }[] = [
   { key: 'areaClear', label: 'The area around me is clear of trip hazards and obstacles.' },
@@ -37,7 +39,8 @@ export default function WelcomePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-10">
+      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={0} />
       <div>
         <h1 className="text-4xl font-bold">Movement Intelligence</h1>
         <p className="mt-2 text-lg text-slate-300">A camera-assisted movement observation research prototype.</p>
@@ -59,7 +62,7 @@ export default function WelcomePage() {
         <ul className="space-y-3">
           {CONFIRMATIONS.map((c) => (
             <li key={c.key}>
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-slate-800">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-3 hover:bg-slate-800">
                 <input
                   type="checkbox"
                   className="mt-1 h-6 w-6 shrink-0 accent-sky-500"

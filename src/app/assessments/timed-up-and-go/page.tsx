@@ -13,6 +13,8 @@ import { Button } from '@/components/shared/Button';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { SafetyBanner } from '@/components/shared/SafetyBanner';
 import { StopButton } from '@/components/shared/StopButton';
+import { BackLink } from '@/components/shared/BackLink';
+import { PerformanceWarning } from '@/components/shared/PerformanceWarning';
 import { TimedUpAndGoEngine } from '@/assessments/timed-up-and-go/engine';
 import { TUG_THRESHOLDS, REQUIRED_LANDMARK_GROUPS } from '@/constants/thresholds';
 import { scoreCaptureQuality } from '@/lib/assessment-engine/qualityScoring';
@@ -117,7 +119,8 @@ export default function TimedUpAndGoPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+      {stage === 'setup' && <BackLink href="/assessments" label="Back to assessments" />}
       <h1 className="text-3xl font-bold">Timed Up and Go</h1>
 
       {stage === 'setup' && (
@@ -137,6 +140,8 @@ export default function TimedUpAndGoPage() {
           </Card>
           <SafetyBanner message="Stop immediately if you feel unsafe, dizzy or unwell." />
           {camera.status === 'ready' && <CameraView camera={camera} tracking={tracking} className="aspect-video w-full" />}
+
+          {tracking.lowPerformance && <PerformanceWarning camera={camera} />}
 
           {quality.issues.length > 0 && (
             <Card className="border-amber-500 bg-amber-950/30">

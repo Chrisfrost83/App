@@ -13,6 +13,8 @@ import { Button } from '@/components/shared/Button';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { SafetyBanner } from '@/components/shared/SafetyBanner';
 import { StopButton } from '@/components/shared/StopButton';
+import { BackLink } from '@/components/shared/BackLink';
+import { PerformanceWarning } from '@/components/shared/PerformanceWarning';
 import { TandemBalanceEngine } from '@/assessments/tandem-balance/engine';
 import type { StanceVariation } from '@/assessments/tandem-balance/types';
 import { REQUIRED_LANDMARK_GROUPS, TANDEM_BALANCE_THRESHOLDS } from '@/constants/thresholds';
@@ -111,7 +113,8 @@ export default function TandemBalancePage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10 pb-24">
+      {stage === 'setup' && <BackLink href="/assessments" label="Back to assessments" />}
       <h1 className="text-3xl font-bold">Tandem Stance Balance Hold</h1>
 
       {stage === 'setup' && (
@@ -123,7 +126,7 @@ export default function TandemBalancePage() {
               {STANCE_OPTIONS.map((opt) => (
                 <label
                   key={opt.value}
-                  className={`flex cursor-pointer flex-col rounded-xl border p-4 ${
+                  className={`flex min-h-11 cursor-pointer flex-col rounded-xl border p-4 ${
                     stanceVariation === opt.value ? 'border-sky-400 bg-sky-950/40' : 'border-slate-700'
                   }`}
                 >
@@ -131,18 +134,20 @@ export default function TandemBalancePage() {
                     <input
                       type="radio"
                       name="stance"
-                      className="h-5 w-5 accent-sky-500"
+                      className="h-6 w-6 shrink-0 accent-sky-500"
                       checked={stanceVariation === opt.value}
                       onChange={() => setStanceVariation(opt.value)}
                     />
                     {opt.label}
                   </span>
-                  <span className="ml-8 text-slate-400">{opt.description}</span>
+                  <span className="ml-9 text-slate-400">{opt.description}</span>
                 </label>
               ))}
             </div>
           </Card>
           {camera.status === 'ready' && <CameraView camera={camera} tracking={tracking} className="aspect-video w-full" />}
+
+          {tracking.lowPerformance && <PerformanceWarning camera={camera} />}
 
           {quality.issues.length > 0 && (
             <Card className="border-amber-500 bg-amber-950/30">

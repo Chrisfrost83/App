@@ -4,8 +4,11 @@ import Link from 'next/link';
 import { useSession } from '@/hooks/useSession';
 import { Card } from '@/components/shared/Card';
 import { Button } from '@/components/shared/Button';
+import { BackLink } from '@/components/shared/BackLink';
+import { ProgressSteps } from '@/components/shared/ProgressSteps';
 import { ASSESSMENT_LABELS, type AssessmentType } from '@/types/assessment';
 import { CAPTURE_QUALITY_LABEL } from '@/types/metrics';
+import { JOURNEY_STEPS } from '@/constants/journey';
 
 const ASSESSMENT_ROUTES: Record<AssessmentType, string> = {
   'sit-to-stand': '/assessments/sit-to-stand',
@@ -20,7 +23,9 @@ export default function AssessmentSelectionPage() {
   const completedCount = ORDER.filter((type) => session.results[type]).length;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={2} />
+      <BackLink href="/camera-setup" label="Back to camera setup" />
       <h1 className="text-3xl font-bold">Choose an assessment</h1>
       <p className="text-lg text-slate-300">
         Complete each of the three assessments in any order. You may repeat any assessment before viewing your combined

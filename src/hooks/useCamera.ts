@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PERFORMANCE_THRESHOLDS } from '@/constants/thresholds';
 
 export type CameraErrorKind =
   | 'permission-denied'
@@ -21,9 +22,13 @@ export interface UseCameraResult {
   error: CameraError | null;
   devices: MediaDeviceInfo[];
   activeDeviceId: string | null;
+  /** 'reduced' once the user has opted to lower camera resolution for performance. */
+  quality: 'standard' | 'reduced';
   start: (deviceId?: string, facingMode?: 'user' | 'environment') => Promise<void>;
   stop: () => void;
   switchCamera: () => Promise<void>;
+  /** Graceful performance mitigation: restarts the current camera at a lower resolution. */
+  requestLowerQuality: () => Promise<void>;
 }
 
 export function useCamera(): UseCameraResult {
@@ -33,6 +38,8 @@ export function useCamera(): UseCameraResult {
   const [error, setError] = useState<CameraError | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const [quality, setQuality] = useState<'standard' | 'reduced'>('standard');
+  const qualityRef = useRef<'standard' | 'reduced'>('standard');
 
   const refreshDevices = useCallback(async () => {
     if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -60,10 +67,14 @@ export function useCamera(): UseCameraResult {
       stop();
 
       try {
+        const idealSize =
+          qualityRef.current === 'reduced'
+            ? PERFORMANCE_THRESHOLDS.reducedQualityConstraints
+            : { width: 1280, height: 720 };
         const constraints: MediaStreamConstraints = {
           video: deviceId
-            ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+            ? { deviceId: { exact: deviceId }, width: { ideal: idealSize.width }, height: { ideal: idealSize.height } }
+            : { facingMode, width: { ideal: idealSize.width }, height: { ideal: idealSize.height } },
           audio: false,
         };
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -109,10 +120,29 @@ export function useCamera(): UseCameraResult {
     await start(next.deviceId);
   }, [devices, activeDeviceId, start]);
 
+  const requestLowerQuality = useCallback(async () => {
+    if (qualityRef.current === 'reduced') return;
+    qualityRef.current = 'reduced';
+    setQuality('reduced');
+    await start(activeDeviceId ?? undefined);
+  }, [activeDeviceId, start]);
+
   useEffect(() => {
     return () => stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { videoRef, attachVideoElement, status, error, devices, activeDeviceId, start, stop, switchCamera };
+  return {
+    videoRef,
+    attachVideoElement,
+    status,
+    error,
+    devices,
+    activeDeviceId,
+    quality,
+    start,
+    stop,
+    switchCamera,
+    requestLowerQuality,
+  };
 }

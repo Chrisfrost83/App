@@ -120,7 +120,7 @@ src/
   components/
     camera/                 CameraView, SkeletonOverlay (canvas, subscribes to the frame bus directly)
     exercises/               SafetyScreening, ExerciseCard
-    shared/                  Button, Card, SafetyBanner, StopButton, ProgressSteps
+    shared/                  Button, Card, SafetyBanner, StopButton, ProgressSteps, BackLink, PerformanceWarning
   hooks/                     useCamera, usePoseTracking, useTrackingQuality, useEngineDriver, useSession, useSpeech
   lib/
     mediapipe/                Pose Landmarker loader, frame pub-sub bus, skeleton drawing
@@ -157,6 +157,55 @@ directly to the canvas overlay and to assessment engines via `requestAnimationFr
 UI-facing React state (rep counts, phase text, tracking-quality banners) is
 updated at a throttled ~10 Hz via `useEngineDriver`/`useTrackingQuality`, not
 on every frame.
+
+Inference itself runs at a **configurable target rate**
+(`PERFORMANCE_THRESHOLDS.targetInferenceFps`, default 24 fps) independent of
+the display's refresh rate - `usePoseTracking` only calls the model when the
+target interval has elapsed (`shouldRunInference`,
+`src/lib/assessment-engine/performanceMonitor.ts`). Because a `requestAnimationFrame`
+tick that arrives before the interval is due is simply skipped, this also
+gives us **frame skipping under load** for free: the model is never asked to
+run faster than it can keep up. A rolling average of inference latency and
+fps (`RollingAverage`) feeds a `LowPerformanceDetector`, which requires
+several consecutive degraded readings (not one slow frame) before flipping
+`lowPerformance` to true - this is surfaced as a warning banner
+(`PerformanceWarning`) on the camera-setup and every assessment setup screen,
+with a manual "reduce camera quality" action (`useCamera.requestLowerQuality`)
+that restarts the stream at a lower resolution. GPU delegate is attempted
+first with automatic CPU fallback (`src/lib/mediapipe/poseLandmarker.ts`).
+Web-Worker-based inference is not implemented in v1 - see Known limitations.
+
+## Accessibility
+
+Built for older users and calm, low-clutter use rather than a technical
+dashboard feel:
+
+- **Large text and touch targets**: base body text is 17px/1.6 line-height;
+  interactive checkboxes/radios sit inside a full-row label with a 44px
+  (`min-h-11`) minimum touch target, meeting WCAG 2.5.5.
+- **Progress indicators**: a persistent `ProgressSteps` bar (Welcome → Camera
+  setup → Assessments → Results) orients the user at every stage of the main
+  journey, in addition to the numbered 1-5 sequence on the assessment
+  selection screen.
+- **Back and stop controls**: a `BackLink` is present on every setup screen;
+  a fixed `StopButton` is present throughout every active assessment. Neither
+  relies on the browser's own back button.
+- **Spoken instructions with captions**: `useSpeech` wraps
+  `SpeechSynthesisUtterance` and always also renders the spoken text as an
+  `aria-live` caption, so instructions are available with audio off or
+  unsupported.
+- **No colour-only signalling**: capture-quality, positioning guidance and
+  performance warnings always pair colour with a text label/icon.
+- **Keyboard accessibility**: every interactive element is a native
+  `<button>`, `<input>`, or `<a>`/`next/link` - no custom non-semantic
+  clickable `<div>`s. A skip-to-content link (`.skip-link` in `globals.css`)
+  lets keyboard users jump past repeated navigation straight to `#main-content`.
+- **Reduced motion**: a `prefers-reduced-motion: reduce` media query in
+  `globals.css` disables decorative animation/transition duration app-wide;
+  the live camera/skeleton feed is exempt as essential real-time content, not
+  decorative motion.
+- **Zoom**: the viewport does not set `maximumScale`, so pinch-to-zoom stays
+  available for low-vision users (WCAG 1.4.4).
 
 ## Assessment state machines
 
@@ -256,17 +305,31 @@ professional" message.
 - Exercise matching is prototype rules logic, not a validated clinical
   prescription. Timing/event detection should be compared against human
   measurement before being relied on.
+- Inference still runs on the main thread. A Web Worker (with `OffscreenCanvas`
+  for the overlay) would keep the UI thread free during heavy processing but
+  is not implemented in v1; the configurable-rate throttling and frame
+  skipping in `usePoseTracking` mitigate the main-thread cost in the
+  meantime. "Graceful resolution reduction" is a manual, user-initiated
+  action (the performance warning banner's "reduce camera quality" button)
+  rather than automatic.
 
 ## Testing
 
-`npm test` runs the Vitest unit suite (64 tests) covering geometry, EMA
+`npm test` runs the Vitest unit suite (76 tests) covering geometry, EMA
 smoothing/gap-interpolation/outlier-rejection, quality-scoring, all three
 assessment state machines (driven with synthetic landmark sequences - see
 `src/tests/fixtures/syntheticLandmarks.ts` - which are used for algorithm
 testing only, never as real application results), movement-theme ranking,
-exercise matching/exclusion, and JSON/CSV export. `npm run test:e2e` runs
-Playwright configuration for browser-flow tests (camera permission UI, model
-loading states).
+exercise matching/exclusion, performance-monitor throttling/degradation
+detection, and JSON/CSV export.
+
+`npm run test:e2e` runs Playwright against a real headless Chromium with
+`--use-fake-device-for-media-stream`, covering: the welcome-screen safety
+gate, real camera permission + stream attachment + real MediaPipe model
+loading, and the accessibility affordances (skip link, progress indicator,
+back links). The Playwright config launches the pre-installed Chromium
+binary directly (`playwright.config.ts`) rather than downloading a
+headless-shell build.
 
 ## Debug mode
 
@@ -291,5 +354,7 @@ suggestion" rather than clinical/diagnostic language.
   review across a range of body types, clothing and lighting conditions.
 - Add interactive TUG zone calibration and camera-movement detection.
 - Extend practitioner review mode with landmark-animation replay.
+- Move MediaPipe inference to a Web Worker with `OffscreenCanvas`, and make
+  resolution reduction automatic rather than user-initiated.
 - Formal review of `intended-purpose.ts` and exercise library wording before
   any pilot involving real participants.

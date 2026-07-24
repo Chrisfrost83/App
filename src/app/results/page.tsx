@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useSession } from '@/hooks/useSession';
 import { Card, CardHeading } from '@/components/shared/Card';
 import { Button } from '@/components/shared/Button';
@@ -8,6 +9,9 @@ import { ASSESSMENT_LABELS, type AssessmentType } from '@/types/assessment';
 import { CAPTURE_QUALITY_LABEL } from '@/types/metrics';
 import { SafetyScreening } from '@/components/exercises/SafetyScreening';
 import { ExerciseCard } from '@/components/exercises/ExerciseCard';
+import { BackLink } from '@/components/shared/BackLink';
+import { ProgressSteps } from '@/components/shared/ProgressSteps';
+import { JOURNEY_STEPS } from '@/constants/journey';
 import { sessionToJson, sessionToSummaryCsv, downloadTextFile } from '@/lib/recording/exportSession';
 
 const ORDER: AssessmentType[] = ['sit-to-stand', 'timed-up-and-go', 'tandem-balance'];
@@ -41,7 +45,9 @@ export default function ResultsPage() {
       session.safetyScreening.advisedAgainstUnsupervisedExercise);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
+      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={3} />
+      <BackLink href="/assessments" label="Back to assessments" />
       <h1 className="text-3xl font-bold">Your movement summary</h1>
 
       <Card>
@@ -151,6 +157,12 @@ export default function ResultsPage() {
           Delete session
         </Button>
       </div>
+
+      <p className="text-slate-500">
+        <Link href="/review" className="underline decoration-slate-600 underline-offset-4 hover:text-slate-300">
+          Open practitioner review mode
+        </Link>
+      </p>
     </main>
   );
 }
