@@ -21,3 +21,16 @@ test('camera setup exposes a back link to the welcome screen', async ({ page }) 
   await back.click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('shows the persistent prototype disclaimer on every screen, not only the welcome page', async ({ page }) => {
+  const disclaimer = (p: typeof page) => p.getByRole('note', { name: 'Prototype disclaimer' });
+
+  await page.goto('/');
+  await expect(disclaimer(page)).toContainText('Technical prototype for private testing only');
+
+  await page.goto('/camera-setup');
+  await expect(disclaimer(page)).toContainText('Not a medical device');
+
+  await page.goto('/debug');
+  await expect(disclaimer(page)).toBeVisible();
+});

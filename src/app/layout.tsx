@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { SessionProvider } from '@/hooks/useSession';
+import { PrototypeDisclaimer } from '@/components/shared/PrototypeDisclaimer';
 
 export const metadata: Metadata = {
-  title: 'Movement Intelligence',
-  description: 'A camera-assisted movement observation research prototype.',
+  title: 'Movement Intelligence (Prototype)',
+  description:
+    'A camera-assisted movement observation research prototype for private technical testing. Not a medical device; not clinically validated.',
 };
 
 export const viewport: Viewport = {
@@ -21,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
+        <PrototypeDisclaimer />
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
