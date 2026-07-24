@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# mediapipe wasm runtime is copied from node_modules by scripts/copy-mediapipe-wasm.mjs
+/public/mediapipe/wasm/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
