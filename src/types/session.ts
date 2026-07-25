@@ -1,6 +1,8 @@
 import type { AssessmentResultBase, AssessmentType } from './assessment';
 import type { ExerciseRecommendation } from './exercise';
-import type { MovementTheme } from './recommendation';
+import type { MovementTheme, RecommendationOutcome } from './recommendation';
+import type { Finding } from './findings';
+import type { EngineAgreementRecord, PractitionerDecision } from './practitionerReview';
 
 export interface SafetyConfirmations {
   areaClear: boolean;
@@ -10,12 +12,17 @@ export interface SafetyConfirmations {
   confirmedAt: string | null;
 }
 
-export interface SafetyScreeningAnswers {
+/**
+ * Pre-assessment safety questionnaire, completed before any assessment
+ * starts (spec: "Add a pre-assessment safety questionnaire"). Answers feed
+ * both an immediate escalation pathway and the recommendation-blocking
+ * rules later.
+ */
+export interface SafetyQuestionnaireAnswers {
   hasUnsafePain: boolean | null;
   advisedAgainstUnsupervisedExercise: boolean | null;
-  experiencedConcerningSymptoms: boolean | null;
-  neededPhysicalAssistance: boolean | null;
-  prefersProfessionalReview: boolean | null;
+  hasRecentDizzinessOrFalls: boolean | null;
+  needsSupervisionForSafety: boolean | null;
   answeredAt: string | null;
 }
 
@@ -30,9 +37,13 @@ export interface SessionInfo {
 export interface MovementSession {
   session: SessionInfo;
   safety: SafetyConfirmations;
-  safetyScreening: SafetyScreeningAnswers | null;
+  safetyQuestionnaire: SafetyQuestionnaireAnswers | null;
   results: Partial<Record<AssessmentType, AssessmentResultBase>>;
+  findings: Finding[];
   themes: MovementTheme[];
   recommendations: ExerciseRecommendation[];
+  recommendationOutcome: RecommendationOutcome | null;
+  practitionerDecisions: PractitionerDecision[];
+  agreementRecords: EngineAgreementRecord[];
   reviewerApproved: boolean;
 }

@@ -1,39 +1,55 @@
-import type { AssessmentResultBase, AssessmentType } from '@/types/assessment';
+import type { Finding, ConfidenceLevel, SeverityLevel } from '@/types/findings';
 import type { MovementTheme } from '@/types/recommendation';
 import type { MovementThemeId } from '@/types/exercise';
-import { OBSERVATION_THEME_MAP, THEME_TITLES } from './observationThemeMap';
+
+export const THEME_TITLES: Record<MovementThemeId, string> = {
+  'sit-to-stand-control': 'Rising strength and control',
+  'gait-and-walking-consistency': 'Walking and movement consistency',
+  'turning-confidence-and-control': 'Turning confidence and control',
+  'static-balance-control': 'Static balance control',
+};
+
+const SEVERITY_WEIGHT: Record<SeverityLevel, number> = { none: 0, mild: 1, moderate: 2, marked: 3 };
+const CONFIDENCE_WEIGHT: Record<ConfidenceLevel, number> = { low: 0.5, moderate: 0.8, high: 1 };
+const CONFIDENCE_RANK: Record<ConfidenceLevel, number> = { low: 0, moderate: 1, high: 2 };
+const SEVERITY_RANK: Record<SeverityLevel, number> = { none: 0, mild: 1, moderate: 2, marked: 3 };
 
 /**
- * Groups observations from completed, quality-acceptable assessments into up
- * to three ranked movement themes. Ignores metrics/observations from
- * assessments with insufficient capture quality (spec section 15, step 2).
+ * Groups the finding layer into up to three ranked movement themes.
+ * Findings whose source assessment had invalid capture quality are excluded
+ * from ranking entirely (spec: recommendations must not rest on invalid
+ * assessments) but remain visible in the raw findings list for audit.
  */
-export function deriveMovementThemes(results: Partial<Record<AssessmentType, AssessmentResultBase>>): MovementTheme[] {
-  const themeMap = new Map<MovementThemeId, { evidence: string[]; weight: number }>();
+export function deriveMovementThemes(findings: Finding[]): MovementTheme[] {
+  const usable = findings.filter((f) => f.validity !== 'invalid');
+  const byTheme = new Map<MovementThemeId, Finding[]>();
 
-  for (const [type, result] of Object.entries(results) as [AssessmentType, AssessmentResultBase | undefined][]) {
-    if (!result) continue;
-    if (result.captureQuality === 'insufficient_data') continue;
-    const qualityWeight = result.captureQuality === 'good' ? 1 : 0.7;
-
-    for (const observation of result.observations) {
-      const key = `${type}:${observation.id}`;
-      const themeId = OBSERVATION_THEME_MAP[key];
-      if (!themeId) continue;
-
-      const entry = themeMap.get(themeId) ?? { evidence: [], weight: 0 };
-      entry.evidence.push(observation.text);
-      entry.weight += qualityWeight;
-      themeMap.set(themeId, entry);
-    }
+  for (const finding of usable) {
+    const list = byTheme.get(finding.themeId) ?? [];
+    list.push(finding);
+    byTheme.set(finding.themeId, list);
   }
 
-  const themes: MovementTheme[] = Array.from(themeMap.entries()).map(([id, { evidence, weight }]) => ({
-    id,
-    title: THEME_TITLES[id],
-    evidence,
-    weight,
-  }));
+  const themes: MovementTheme[] = Array.from(byTheme.entries()).map(([id, themeFindings]) => {
+    const weight = themeFindings.reduce((sum, f) => sum + SEVERITY_WEIGHT[f.severity] * CONFIDENCE_WEIGHT[f.confidence], 0);
+    const confidence = themeFindings.reduce<ConfidenceLevel>(
+      (worst, f) => (CONFIDENCE_RANK[f.confidence] < CONFIDENCE_RANK[worst] ? f.confidence : worst),
+      'high'
+    );
+    const severity = themeFindings.reduce<SeverityLevel>(
+      (max, f) => (SEVERITY_RANK[f.severity] > SEVERITY_RANK[max] ? f.severity : max),
+      'none'
+    );
+    return {
+      id,
+      title: THEME_TITLES[id],
+      findingIds: themeFindings.map((f) => f.id),
+      evidence: themeFindings.map((f) => f.explanation),
+      confidence,
+      severity,
+      weight,
+    };
+  });
 
   return themes.sort((a, b) => b.weight - a.weight).slice(0, 3);
 }

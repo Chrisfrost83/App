@@ -4,34 +4,41 @@ export type MovementThemeId =
   | 'turning-confidence-and-control'
   | 'static-balance-control';
 
-export type ExerciseLevel = 'gentle' | 'standard' | 'progressed';
+export type ExerciseCategory = 'rising-strength' | 'static-balance' | 'gait-mobility';
+
+export type ClinicalReviewStatus = 'not_yet_reviewed' | 'reviewed_pending_signoff' | 'clinically_reviewed';
 
 export interface CuratedExercise {
   id: string;
   name: string;
-  purpose: string;
+  category: ExerciseCategory;
+  /** Themes this exercise is a validated candidate for. A theme with no exercise mapped here is an intentional gap (spec: "no validated mapping"). */
   themes: MovementThemeId[];
-  level: ExerciseLevel;
-  equipment: string[];
+  purpose: string;
   startingPosition: string;
   instructions: string[];
-  durationOrReps: string;
-  progression: string;
+  /** Default starting dose, e.g. "5-8 repetitions, 1-2 sets". Practitioners may modify this per participant. */
+  defaultStartingDose: string;
+  supportRequirements: string[];
   regression: string;
-  safetyNotes: string[];
-  contraindicationFlags: string[];
-  mediaPlaceholder: string;
-  /** Returns true if this exercise is a suitable candidate given the observed theme ids. */
-  suitableFor: (observedThemeIds: MovementThemeId[]) => boolean;
-  /** Returns true if this exercise must be excluded given safety-screening answers. */
-  excludedBy: (safety: { hasUnsafePain: boolean; neededPhysicalAssistance: boolean }) => boolean;
-  reasonTemplate: (evidence: string[]) => string;
+  progression: string;
+  contraindications: string[];
+  stopConditions: string[];
+  demonstrationMediaPlaceholder: string;
+  clinicalReviewStatus: ClinicalReviewStatus;
+  /** Semantic version of this exercise's content, bumped whenever wording/dose/instructions change. */
+  contentVersion: string;
 }
 
 export interface ExerciseRecommendation {
+  id: string;
   exercise: CuratedExercise;
-  theme: MovementThemeId;
+  themeId: MovementThemeId;
   role: 'primary' | 'complementary';
-  supportingObservations: string[];
+  /** Exact finding ids that produced this recommendation, for full traceability. */
+  findingIds: string[];
+  /** The matching rule id that selected this exercise for this theme. */
+  ruleId: string;
+  supportingFindingLabels: string[];
   reason: string;
 }

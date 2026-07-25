@@ -89,8 +89,8 @@ export default function CameraSetupPage() {
             <Button variant="secondary" onClick={() => camera.switchCamera()} disabled={camera.devices.length < 2}>
               Switch camera
             </Button>
-            <Button onClick={() => router.push('/assessments')} disabled={!quality.readyToStart} className="flex-1">
-              {quality.readyToStart ? 'Continue to assessments' : 'Waiting for stable tracking…'}
+            <Button onClick={() => router.push('/safety-check')} disabled={!quality.readyToStart} className="flex-1">
+              {quality.readyToStart ? 'Continue to safety check' : 'Waiting for stable tracking…'}
             </Button>
           </div>
 

@@ -21,16 +21,26 @@ const ORDER: AssessmentType[] = ['sit-to-stand', 'timed-up-and-go', 'tandem-bala
 export default function AssessmentSelectionPage() {
   const { session } = useSession();
   const completedCount = ORDER.filter((type) => session.results[type]).length;
+  const safetyCheckDone = !!session.safetyQuestionnaire;
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
-      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={2} />
-      <BackLink href="/camera-setup" label="Back to camera setup" />
+      <ProgressSteps steps={[...JOURNEY_STEPS]} currentIndex={3} />
+      <BackLink href="/safety-check" label="Back to safety check" />
       <h1 className="text-3xl font-bold">Choose an assessment</h1>
       <p className="text-lg text-slate-300">
         Complete each of the three assessments in any order. You may repeat any assessment before viewing your combined
         results.
       </p>
+
+      {!safetyCheckDone && (
+        <Card className="border-amber-500 bg-amber-950/30">
+          <p className="text-lg text-amber-100">
+            Please complete the <Link href="/safety-check" className="underline">safety check</Link> before starting an
+            assessment.
+          </p>
+        </Card>
+      )}
 
       <div className="grid gap-4">
         {ORDER.map((type, i) => {
@@ -50,8 +60,8 @@ export default function AssessmentSelectionPage() {
                     <p className="mt-1 text-slate-400">Not yet completed</p>
                   )}
                 </div>
-                <Link href={ASSESSMENT_ROUTES[type]}>
-                  <Button variant={result ? 'secondary' : 'primary'} size="md">
+                <Link href={ASSESSMENT_ROUTES[type]} aria-disabled={!safetyCheckDone} tabIndex={safetyCheckDone ? undefined : -1}>
+                  <Button variant={result ? 'secondary' : 'primary'} size="md" disabled={!safetyCheckDone}>
                     {result ? 'Repeat' : 'Start'}
                   </Button>
                 </Link>
