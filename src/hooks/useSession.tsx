@@ -1,12 +1,12 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { MovementSession, SafetyConfirmations, SafetyScreeningAnswers } from '@/types/session';
+import type { MovementSession, SafetyConfirmations, SafetyQuestionnaireAnswers } from '@/types/session';
 import type { AssessmentResultBase, AssessmentType } from '@/types/assessment';
+import type { PractitionerDecision } from '@/types/practitionerReview';
 import { APP_VERSION, MODEL_CONFIGURATION_VERSION } from '@/constants/intended-purpose';
 import { createSessionId, deleteSession as deleteStoredSession, loadSession, saveSession } from '@/lib/recording/storage';
-import { deriveMovementThemes } from '@/lib/recommendation-engine/themes';
-import { matchExercises } from '@/lib/recommendation-engine/matchExercises';
+import { computeRecommendationOutcome } from '@/lib/recommendation-engine/computeOutcome';
 
 function emptySafety(): SafetyConfirmations {
   return { areaClear: false, chairStable: false, cameraSecure: false, understandsPrototype: false, confirmedAt: null };
@@ -22,10 +22,14 @@ function newSession(): MovementSession {
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
     },
     safety: emptySafety(),
-    safetyScreening: null,
+    safetyQuestionnaire: null,
     results: {},
+    findings: [],
     themes: [],
     recommendations: [],
+    recommendationOutcome: null,
+    practitionerDecisions: [],
+    agreementRecords: [],
     reviewerApproved: false,
   };
 }
@@ -33,10 +37,11 @@ function newSession(): MovementSession {
 interface SessionContextValue {
   session: MovementSession;
   confirmSafety: (confirmations: Omit<SafetyConfirmations, 'confirmedAt'>) => void;
-  submitSafetyScreening: (answers: Omit<SafetyScreeningAnswers, 'answeredAt'>) => void;
+  submitSafetyQuestionnaire: (answers: Omit<SafetyQuestionnaireAnswers, 'answeredAt'>) => void;
   recordResult: (result: AssessmentResultBase) => void;
   correctResult: (type: AssessmentType, updates: Partial<AssessmentResultBase>) => void;
   recomputeRecommendations: () => void;
+  recordPractitionerDecision: (decision: PractitionerDecision) => void;
   resetSession: () => void;
 }
 
@@ -63,8 +68,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSession((prev) => ({ ...prev, safety: { ...confirmations, confirmedAt: new Date().toISOString() } }));
   }, []);
 
-  const submitSafetyScreening = useCallback((answers: Omit<SafetyScreeningAnswers, 'answeredAt'>) => {
-    setSession((prev) => ({ ...prev, safetyScreening: { ...answers, answeredAt: new Date().toISOString() } }));
+  const submitSafetyQuestionnaire = useCallback((answers: Omit<SafetyQuestionnaireAnswers, 'answeredAt'>) => {
+    setSession((prev) => ({ ...prev, safetyQuestionnaire: { ...answers, answeredAt: new Date().toISOString() } }));
   }, []);
 
   const recordResult = useCallback((result: AssessmentResultBase) => {
@@ -81,17 +86,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const recomputeRecommendations = useCallback(() => {
     setSession((prev) => {
-      const themes = deriveMovementThemes(prev.results);
-      const safety = {
-        hasUnsafePain: prev.safetyScreening?.hasUnsafePain ?? false,
-        neededPhysicalAssistance: prev.safetyScreening?.neededPhysicalAssistance ?? false,
-      };
-      const seriousConcern =
-        prev.safetyScreening?.hasUnsafePain ||
-        prev.safetyScreening?.experiencedConcerningSymptoms ||
-        prev.safetyScreening?.advisedAgainstUnsupervisedExercise;
-      const recommendations = seriousConcern ? [] : matchExercises(themes, safety);
-      return { ...prev, themes, recommendations };
+      const { findings, themes, outcome } = computeRecommendationOutcome(prev.results, prev.safetyQuestionnaire);
+      return { ...prev, findings, themes, recommendations: outcome.recommendations, recommendationOutcome: outcome };
+    });
+  }, []);
+
+  const recordPractitionerDecision = useCallback((decision: PractitionerDecision) => {
+    setSession((prev) => {
+      const recommendation = prev.recommendations.find((r) => r.id === decision.recommendationId);
+      const decisions = [...prev.practitionerDecisions.filter((d) => d.recommendationId !== decision.recommendationId), decision];
+      const agreementRecords = [
+        ...prev.agreementRecords.filter((a) => a.recommendationId !== decision.recommendationId),
+        {
+          recommendationId: decision.recommendationId,
+          engineExerciseId: recommendation?.exercise.id ?? 'unknown',
+          practitionerAction: decision.action,
+          agreed: decision.action === 'approved',
+          recordedAt: decision.decidedAt,
+        },
+      ];
+      return { ...prev, practitionerDecisions: decisions, agreementRecords, reviewerApproved: true };
     });
   }, []);
 
@@ -101,8 +115,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ session, confirmSafety, submitSafetyScreening, recordResult, correctResult, recomputeRecommendations, resetSession }),
-    [session, confirmSafety, submitSafetyScreening, recordResult, correctResult, recomputeRecommendations, resetSession]
+    () => ({
+      session,
+      confirmSafety,
+      submitSafetyQuestionnaire,
+      recordResult,
+      correctResult,
+      recomputeRecommendations,
+      recordPractitionerDecision,
+      resetSession,
+    }),
+    [session, confirmSafety, submitSafetyQuestionnaire, recordResult, correctResult, recomputeRecommendations, recordPractitionerDecision, resetSession]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

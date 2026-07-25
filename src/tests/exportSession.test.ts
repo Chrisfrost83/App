@@ -12,7 +12,7 @@ function makeSession(): MovementSession {
       userAgent: 'test-agent',
     },
     safety: { areaClear: true, chairStable: true, cameraSecure: true, understandsPrototype: true, confirmedAt: new Date().toISOString() },
-    safetyScreening: null,
+    safetyQuestionnaire: null,
     results: {
       'sit-to-stand': {
         assessmentType: 'sit-to-stand',
@@ -31,8 +31,12 @@ function makeSession(): MovementSession {
         manuallyCorrected: false,
       },
     },
+    findings: [],
     themes: [],
     recommendations: [],
+    recommendationOutcome: null,
+    practitionerDecisions: [],
+    agreementRecords: [],
     reviewerApproved: false,
   };
 }
